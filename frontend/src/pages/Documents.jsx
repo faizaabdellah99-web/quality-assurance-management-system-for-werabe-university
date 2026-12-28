@@ -1,12 +1,32 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, Check, Undo2, Ban, Send, Save, Lock, Printer, Table2, Eye, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Check, Undo2, Ban, Send, Save, Lock, Printer, Table2, Eye, Pencil, Trash2, FileDown, History, RotateCcw } from 'lucide-react';
 import { api, qs } from '../api';
 import { useApp, useFetch, useAction, Page, Loading, ErrorBox, Table, Badge, Select, Files, FormModal, Field, STATUS_LABEL, ROLE_LABEL, fmtDate, fmtTime, termName } from '../ui';
 import UniversityForm, { startContent } from '../forms';
 
 const TITLE = { 'course-plans': 'Course plans', 'progress-reports': 'Progress reports' };
 const STATUSES = ['DRAFT', 'UNDER_HOD', 'UNDER_DEAN', 'UNDER_QA', 'APPROVED', 'RETURNED', 'REJECTED'];
+
+const WORKFLOW_HINT = {
+  UNDER_HOD:  'በDepartment Head እጅ ይጠበቃል',
+  UNDER_DEAN: 'በDean እጅ ይጠበቃል',
+  UNDER_QA:   'በQA Directorate እጅ ይጠበቃል',
+  APPROVED:   'ሙሉ በሙሉ ፀድቋል',
+  RETURNED:   'ለማስተካከያ ተመልሷል',
+  REJECTED:   'ተቀባይነት አላገኘም',
+};
+
+// Label shown in the "Reviewer" column for each status
+const REVIEWER_LABEL = {
+  UNDER_HOD:  'HoD',
+  UNDER_DEAN: 'Dean',
+  UNDER_QA:   'QA Directorate',
+  APPROVED:   '✓ Approved',
+  RETURNED:   'Returned',
+  REJECTED:   'Rejected',
+  DRAFT:      '—',
+};
 
 export function Documents() {
   const { kind } = useParams();
@@ -17,8 +37,10 @@ function List({ kind }) {
   const { user } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [f, setF] = useState({ q: '', status: searchParams.get('status') || '', termId: '', departmentId: '', collegeId: '', pending: searchParams.get('pending') === 'true', archived: false, page: 1 });
+  const [f, setF] = useState({ q: '', status: searchParams.get('status') || '', termId: '', departmentId: '', collegeId: '', type: '', pending: searchParams.get('pending') === 'true', archived: false, page: 1 });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v, page: k === 'page' ? v : 1 }));
+  const reset = () => setF({ q: '', status: '', termId: '', departmentId: '', collegeId: '', type: '', pending: false, archived: false, page: 1 });
+  const hasFilters = f.q || f.status || f.termId || f.departmentId || f.collegeId || f.type || f.pending || f.archived;
   const { data, error, loading, reload } = useFetch(`/${kind}${qs(f)}`);
   const terms = useFetch('/terms').data || [];
   const departments = useFetch('/departments').data || [];
@@ -40,37 +62,117 @@ function List({ kind }) {
       ? <Badge value="DRAFT" label="Draft" />
       : <span className="font-semibold text-slate-700">v{d.latestVersion}</span>;
 
-  // Action buttons per row (teacher only)
+  // Smart action buttons per row (teacher only)
   const rowActions = (d) => {
-    const isDraft = ['DRAFT', 'RETURNED'].includes(d.status);
+    const isDraft   = d.status === 'DRAFT';
+    const isNew     = isDraft && d.latestVersion === 0;
+    const returned  = d.status === 'RETURNED';
+    const submitted = ['UNDER_HOD', 'UNDER_DEAN', 'UNDER_QA'].includes(d.status);
+    const done      = ['APPROVED', 'REJECTED'].includes(d.status);
     return (
-      <div className="flex items-center gap-1">
-        <Link to={`/documents/${kind}/${d._id}`} className="btn-secondary py-1 px-2 text-xs flex items-center gap-1" title="Open">
+      <div className="flex items-center gap-1 flex-wrap">
+        {/* Open — always visible */}
+        <Link
+          to={`/documents/${kind}/${d._id}`}
+          className="btn-secondary py-1 px-2 text-xs flex items-center gap-1"
+          title="Open"
+        >
           <Eye size={13} />Open
         </Link>
+
+        {/* Draft: Edit + Delete */}
         {isDraft && (
-          <Link to={`/documents/${kind}/${d._id}`} className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-brand-600" title="Edit">
+          <Link
+            to={`/documents/${kind}/${d._id}`}
+            className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-brand-600"
+            title="Edit draft"
+          >
             <Pencil size={13} />Edit
           </Link>
         )}
-        {isDraft && d.latestVersion === 0 && (
-          <button type="button" className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-rose-600 hover:bg-rose-50" title="Delete draft" onClick={() => handleDelete(d)}>
+        {isNew && (
+          <button
+            type="button"
+            className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-rose-600 hover:bg-rose-50"
+            title="Delete draft"
+            onClick={() => handleDelete(d)}
+          >
             <Trash2 size={13} />Delete
           </button>
+        )}
+
+        {/* Returned: Revise */}
+        {returned && (
+          <Link
+            to={`/documents/${kind}/${d._id}`}
+            className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-amber-600 hover:bg-amber-50"
+            title="Revise and resubmit"
+          >
+            <RotateCcw size={13} />Revise
+          </Link>
+        )}
+
+        {/* Submitted / done: Export PDF + History */}
+        {(submitted || done) && (
+          <>
+            <button
+              type="button"
+              className="btn-secondary py-1 px-2 text-xs flex items-center gap-1"
+              title="Export as PDF"
+              onClick={() => window.open(`/documents/${kind}/${d._id}?print=1`, '_blank')}
+            >
+              <FileDown size={13} />Export
+            </button>
+            <Link
+              to={`/documents/${kind}/${d._id}#history`}
+              className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-slate-500"
+              title="View decision history"
+            >
+              <History size={13} />History
+            </Link>
+          </>
         )}
       </div>
     );
   };
 
   const tableHead = teacher
-    ? ['Course', 'Term', 'Version', 'Status', 'Updated', 'Actions']
+    ? ['Course', 'Term', 'Version', 'Status', 'Reviewer', 'Updated', 'Actions']
     : ['Course', 'Teacher', 'Term', 'Version', 'Status', 'Updated'];
 
   const tableRows = (data?.items || []).map((d) => {
     const courseName = <span className="font-medium">{d.courseId?.code} — {d.courseId?.title}{d.type && ` (${d.type === 'MID' ? 'Mid' : 'End'})`}</span>;
-    const statusCell = <div className="flex gap-1"><Badge value={d.status} />{d.isLate && <Badge value="CRITICAL" label="Late" />}</div>;
+    const statusCell = (
+      <div className="flex gap-1 items-center">
+        <Badge value={d.status} />
+        {d.isLate && <Badge value="CRITICAL" label="Late" />}
+        {teacher && WORKFLOW_HINT[d.status] && (
+          <span
+            className="relative group cursor-default"
+            aria-label={WORKFLOW_HINT[d.status]}
+          >
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-slate-200 text-slate-500 text-[10px] font-bold leading-none select-none">?</span>
+            <span className="pointer-events-none absolute left-1/2 bottom-full mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-800 px-2.5 py-1 text-xs text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 z-10">
+              {WORKFLOW_HINT[d.status]}
+            </span>
+          </span>
+        )}
+      </div>
+    );
+    // Reviewer cell: show current level + department/college name where known
+    const reviewerDept = d.departmentId?.name || d.collegeId?.name || '';
+    const reviewerBase = REVIEWER_LABEL[d.status] || '—';
+    const reviewerCell = (
+      <span className="text-xs text-slate-500 whitespace-nowrap">
+        {reviewerBase}
+        {reviewerDept && ['UNDER_HOD', 'UNDER_DEAN', 'UNDER_QA'].includes(d.status) && (
+          <span className="block text-slate-400">{reviewerDept}</span>
+        )}
+      </span>
+    );
+
     if (teacher) {
-      return { key: d._id, cells: [courseName, termName(d.termId), versionLabel(d), statusCell, fmtDate(d.updatedAt), rowActions(d)] };
+      return { key: d._id, cells: [courseName, termName(d.termId), versionLabel(d), statusCell, reviewerCell, fmtDate(d.updatedAt), rowActions(d)] };
     }
     return { key: d._id, cells: [
       <Link className="link" to={`/documents/${kind}/${d._id}`}>{d.courseId?.code} — {d.courseId?.title}{d.type && ` (${d.type === 'MID' ? 'Mid' : 'End'})`}</Link>,
@@ -88,21 +190,53 @@ function List({ kind }) {
         <input className="input" placeholder={teacher ? 'Search by course code or title…' : 'Search course or teacher…'} value={f.q} onChange={(e) => set('q', e.target.value)} />
         <Select value={f.status} onChange={(v) => set('status', v)} placeholder="All statuses" options={STATUSES.map((s) => [s, STATUS_LABEL[s]])} />
         <Select value={f.termId} onChange={(v) => set('termId', v)} placeholder="All terms" options={terms.map((t) => [t._id, termName(t)])} />
-        {/* Teacher sees course-based filter instead of department */}
+        {/* Teacher sees Report Type filter on progress reports, course filter on course plans; non-teachers see department */}
         {teacher ? (
-          <Select
-            value={f.courseId || ''}
-            onChange={(v) => set('courseId', v)}
-            placeholder="All my courses"
-            options={assignments.map((a) => [a.courseId._id, `${a.courseId.code} ${a.courseId.title}`])}
-          />
+          report ? (
+            <Select
+              value={f.type || ''}
+              onChange={(v) => set('type', v)}
+              placeholder="All types"
+              options={[['MID', 'Mid-semester'], ['END', 'End of semester']]}
+            />
+          ) : (
+            <Select
+              value={f.courseId || ''}
+              onChange={(v) => set('courseId', v)}
+              placeholder="All my courses"
+              options={assignments.map((a) => [a.courseId._id, `${a.courseId.code} ${a.courseId.title}`])}
+            />
+          )
         ) : (
           <Select value={f.departmentId} onChange={(v) => set('departmentId', v)} placeholder="All departments" options={departments.map((d) => [d._id, d.name])} />
         )}
         {user.role === 'QA_DIRECTORATE' && <Select value={f.collegeId} onChange={(v) => set('collegeId', v)} placeholder="All colleges" options={colleges.map((c) => [c._id, c.name])} />}
-        <div className="flex gap-5 text-sm sm:col-span-4">
-          {!teacher && <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-600" checked={f.pending} onChange={(e) => set('pending', e.target.checked)} />Waiting for my decision</label>}
-          <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-600" checked={f.archived} onChange={(e) => set('archived', e.target.checked)} />Archived</label>
+        <div className="flex flex-wrap gap-2 text-sm sm:col-span-4">
+          {!teacher && (
+            <button
+              type="button"
+              onClick={() => set('pending', !f.pending)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${f.pending ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+            >
+              Waiting for my decision
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => set('archived', !f.archived)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${f.archived ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+          >
+            Archived
+          </button>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={reset}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 ml-auto"
+            >
+              ✕ Reset filters
+            </button>
+          )}
         </div>
       </div>
 
