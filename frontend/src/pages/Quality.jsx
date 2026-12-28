@@ -118,8 +118,46 @@ export function Findings() {
         </div>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <Table head={['Finding', 'Department', 'Severity', 'Status', 'Date']} empty="No findings."
-        rows={(data?.items || []).map((x) => ({ key: x._id, cells: [<Link className="link" to={`/findings/${x._id}`}>{x.title}</Link>, x.departmentId?.name, <Badge value={x.severity} />, <Badge value={x.status} />, fmtDate(x.date)] }))} />
+      {(() => {
+        const items = data?.items || [];
+        const deptName = user.departmentId?.name || user.collegeId?.name || null;
+        if (!error && data && items.length === 0) {
+          return (
+            <div className="card flex flex-col items-center gap-4 py-10 text-center">
+              <p className="text-sm text-slate-500 max-w-md">
+                {hasFilters
+                  ? `No audit findings match your current filters${deptName ? ` for ${deptName}` : ''}.`
+                  : `No audit findings have been logged${deptName ? ` for ${deptName}` : ''} yet.`}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {hasFilters && (
+                  <button type="button" className="btn-secondary text-xs" onClick={reset}>
+                    Clear filters
+                  </button>
+                )}
+                {canRecord(user) && (
+                  <button type="button" className="btn-primary text-xs" onClick={() => setOpen(true)}>
+                    <Plus size={14} />Log finding
+                  </button>
+                )}
+                <Link className="btn-secondary text-xs" to="/actions">
+                  View corrective actions →
+                </Link>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <Table
+            head={['Finding', 'Department', 'Severity', 'Status', 'Date']}
+            empty="No findings."
+            rows={items.map((x) => ({ key: x._id, cells: [
+              <Link className="link" to={`/findings/${x._id}`}>{x.title}</Link>,
+              x.departmentId?.name, <Badge value={x.severity} />, <Badge value={x.status} />, fmtDate(x.date),
+            ]}))}
+          />
+        );
+      })()}
       {open && <FindingForm onClose={() => setOpen(false)} />}
     </Page>
   );
