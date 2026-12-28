@@ -181,9 +181,16 @@ function List({ kind }) {
   });
 
   return (
-    <Page title={TITLE[kind]} subtitle={teacher ? 'Prepare, submit and follow your documents.' : 'Review and search documents within your unit.'}
+    <Page title={TITLE[kind]} subtitle={teacher ? (report ? 'Track submitted reports and submit new ones.' : 'Prepare, submit and track your documents.') : 'Review and search documents within your unit.'}
       actions={teacher ? <button type="button" className="btn-primary" onClick={() => setCreating(true)}><Plus size={16} />New {report ? 'report' : 'course plan'}</button>
         : report && <Link className="btn-secondary" to="/coverage-summary"><Table2 size={16} />Coverage summary sheet</Link>}>
+
+      {report && teacher && (
+        <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
+          Progress reports follow the course plan for the same course and term.{' '}
+          <Link className="font-semibold underline hover:text-sky-900" to="/documents/course-plans">View course plans →</Link>
+        </div>
+      )}
 
       {/* ---- Filters ---- */}
       <div className="card grid gap-3 p-3 sm:grid-cols-4">
