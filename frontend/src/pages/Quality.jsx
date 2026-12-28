@@ -253,6 +253,55 @@ export function Actions() {
   const hasFilters = f.q || f.status || f.overdue || f.findingId;
   const { data, error } = useFetch(`/actions${qs(f)}`);
   const late = (a) => ['OPEN', 'IN_PROGRESS'].includes(a.status) && new Date(a.deadline) < new Date();
+
+  // Days remaining / overdue badge for deadline cell
+  const deadlineCell = (a) => {
+    const days = Math.ceil((new Date(a.deadline) - new Date()) / 86400000);
+    const active = ['OPEN', 'IN_PROGRESS'].includes(a.status);
+    let badge = null;
+    if (active && days < 0)
+      badge = <span className="ml-1.5 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Overdue</span>;
+    else if (active && days === 0)
+      badge = <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">Today</span>;
+    else if (active && days <= 3)
+      badge = <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">{days}d left</span>;
+    return <span className={active && days < 0 ? 'font-semibold text-rose-600' : ''}>{fmtDate(a.deadline)}{badge}</span>;
+  };
+
+  // Role-based action buttons per row
+  const rowActions = (a) => {
+    const mine = a.assigneeId?._id === user._id && ['OPEN', 'IN_PROGRESS'].includes(a.status);
+    const canVerify = user.role === 'QA_DIRECTORATE' && a.status === 'SUBMITTED';
+    return (
+      <div className="flex items-center gap-1 flex-wrap">
+        <Link
+          to={`/actions/${a._id}`}
+          className="btn-secondary py-1 px-2 text-xs flex items-center gap-1"
+          title="View detail"
+        >
+          View
+        </Link>
+        {mine && (
+          <Link
+            to={`/actions/${a._id}`}
+            className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-brand-600"
+            title="Update progress"
+          >
+            Update
+          </Link>
+        )}
+        {canVerify && (
+          <Link
+            to={`/actions/${a._id}`}
+            className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-emerald-600 hover:bg-emerald-50"
+            title="Verify and close"
+          >
+            Verify
+          </Link>
+        )}
+      </div>
+    );
+  };
   return (
     <Page title="Corrective actions">
       <div className="card grid gap-3 p-3 sm:grid-cols-4">
@@ -321,13 +370,15 @@ export function Actions() {
         }
         return (
           <Table
-            head={['Action', 'Finding', 'Responsible', 'Deadline', 'Status']}
+            head={['Action', 'Finding', 'Responsible', 'Deadline', 'Status', 'Actions']}
             empty="No corrective actions."
             rows={items.map((a) => ({ key: a._id, cells: [
               <Link className="link" to={`/actions/${a._id}`}>{a.task}</Link>,
-              a.findingId?.title, a.assigneeId?.name,
-              <span className={late(a) ? 'font-semibold text-rose-600' : ''}>{fmtDate(a.deadline)}{late(a) && ' · overdue'}</span>,
+              a.findingId?.title,
+              a.assigneeId?.name,
+              deadlineCell(a),
               <Badge value={a.status} />,
+              rowActions(a),
             ]}))}
           />
         );
