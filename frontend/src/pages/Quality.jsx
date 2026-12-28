@@ -242,15 +242,47 @@ export function FindingView() {
 
 export function Actions() {
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState(searchParams.get('status') || '');
-  const [overdue, setOverdue] = useState(searchParams.get('overdue') === 'true');
-  const { data, error } = useFetch(`/actions${qs({ status, overdue })}`);
+  const [f, setF] = useState({
+    q: '',
+    status: searchParams.get('status') || '',
+    overdue: searchParams.get('overdue') === 'true',
+    findingId: searchParams.get('findingId') || '',
+  });
+  const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  const reset = () => setF({ q: '', status: '', overdue: false, findingId: '' });
+  const hasFilters = f.q || f.status || f.overdue || f.findingId;
+  const { data, error } = useFetch(`/actions${qs(f)}`);
   const late = (a) => ['OPEN', 'IN_PROGRESS'].includes(a.status) && new Date(a.deadline) < new Date();
   return (
     <Page title="Corrective actions">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-56"><Select value={status} onChange={setStatus} placeholder="All statuses" options={opts(['OPEN', 'IN_PROGRESS', 'SUBMITTED', 'VERIFIED'])} /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-600" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />Overdue only</label>
+      <div className="card grid gap-3 p-3 sm:grid-cols-4">
+        <input
+          className="input sm:col-span-2"
+          placeholder="Search action or finding…"
+          value={f.q}
+          onChange={(e) => set('q', e.target.value)}
+        />
+        <div className="sm:col-span-2">
+          <Select value={f.status} onChange={(v) => set('status', v)} placeholder="All statuses" options={opts(['OPEN', 'IN_PROGRESS', 'SUBMITTED', 'VERIFIED'])} />
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-4">
+          <button
+            type="button"
+            onClick={() => set('overdue', !f.overdue)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${f.overdue ? 'border-rose-500 bg-rose-500 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+          >
+            Overdue only
+          </button>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={reset}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+            >
+              ✕ Reset filters
+            </button>
+          )}
+        </div>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <Table head={['Action', 'Finding', 'Responsible', 'Deadline', 'Status']} empty="No corrective actions."

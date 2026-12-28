@@ -150,7 +150,9 @@ r.post('/findings/:id/actions', directorate, h(async (req, res) => {
 r.get('/actions', anyQA, h(async (req, res) => {
   const filter = { $and: [await actionScope(req.user)] };
   if (str(req.query.status)) filter.$and.push({ status: req.query.status });
+  if (str(req.query.findingId)) filter.$and.push({ findingId: oid(req.query.findingId) });
   if (req.query.overdue === 'true') filter.$and.push({ status: { $in: ['OPEN', 'IN_PROGRESS'] }, deadline: { $lt: new Date() } });
+  if (str(req.query.q)) filter.$and.push({ task: { $regex: req.query.q, $options: 'i' } });
   res.json(await Action.find(filter).populate('assigneeId', 'name role').populate('findingId', 'title severity').sort({ deadline: 1 }).limit(300));
 }));
 
