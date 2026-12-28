@@ -241,6 +241,7 @@ export function FindingView() {
 }
 
 export function Actions() {
+  const { user } = useApp();
   const [searchParams] = useSearchParams();
   const [f, setF] = useState({
     q: '',
