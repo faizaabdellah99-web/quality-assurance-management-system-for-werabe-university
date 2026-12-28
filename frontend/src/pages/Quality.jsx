@@ -81,15 +81,41 @@ export function Observations() {
 
 export function Findings() {
   const { user } = useApp();
-  const [f, setF] = useState({ status: '', severity: '', archived: false });
+  const [f, setF] = useState({ q: '', status: '', severity: '', archived: false });
+  const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  const reset = () => setF({ q: '', status: '', severity: '', archived: false });
+  const hasFilters = f.q || f.status || f.severity || f.archived;
   const [open, setOpen] = useState(false);
   const { data, error } = useFetch(`/findings${qs({ ...f, limit: 100 })}`);
   return (
     <Page title="Audit findings" actions={canRecord(user) && <button type="button" className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} />Record finding</button>}>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-48"><Select value={f.status} onChange={(status) => setF({ ...f, status })} placeholder="All statuses" options={opts(['RECORDED', 'VALIDATED', 'ASSIGNED', 'CLOSED', 'DISMISSED'])} /></div>
-        <div className="w-48"><Select value={f.severity} onChange={(severity) => setF({ ...f, severity })} placeholder="All severities" options={opts(['MINOR', 'MAJOR', 'CRITICAL'])} /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-600" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} />Archived</label>
+      <div className="card grid gap-3 p-3 sm:grid-cols-4">
+        <input
+          className="input sm:col-span-2"
+          placeholder="Search finding or course…"
+          value={f.q}
+          onChange={(e) => set('q', e.target.value)}
+        />
+        <div><Select value={f.status} onChange={(v) => set('status', v)} placeholder="All statuses" options={opts(['RECORDED', 'VALIDATED', 'ASSIGNED', 'CLOSED', 'DISMISSED'])} /></div>
+        <div><Select value={f.severity} onChange={(v) => set('severity', v)} placeholder="All severities" options={opts(['MINOR', 'MAJOR', 'CRITICAL'])} /></div>
+        <div className="flex flex-wrap gap-2 sm:col-span-4">
+          <button
+            type="button"
+            onClick={() => set('archived', !f.archived)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${f.archived ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+          >
+            Archived
+          </button>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={reset}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+            >
+              ✕ Reset filters
+            </button>
+          )}
+        </div>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <Table head={['Finding', 'Department', 'Severity', 'Status', 'Date']} empty="No findings."
