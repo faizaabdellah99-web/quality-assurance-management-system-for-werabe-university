@@ -48,10 +48,21 @@ r.get('/findings', anyQA, h(async (req, res) => {
   const { page, limit, skip } = paging(req);
   const filter = { $and: [await findingScope(req.user), { archived: req.query.archived === 'true' }] };
   for (const k of ['status', 'severity']) if (str(req.query[k])) filter.$and.push({ [k]: req.query[k] });
-  const [items, total] = await Promise.all([
+  if (str(req.query.q)) {
+    filter.$and.push({ title: { $regex: req.query.q, $options: 'i' } });
+  }
+  const [rawItems, total] = await Promise.all([
     Finding.find(filter).populate('departmentId', 'name code').sort({ date: -1 }).skip(skip).limit(limit),
     Finding.countDocuments(filter),
   ]);
+  // attach action count to each finding
+  const ids = rawItems.map((x) => x._id);
+  const counts = await Action.aggregate([
+    { $match: { findingId: { $in: ids } } },
+    { $group: { _id: '$findingId', count: { $sum: 1 } } },
+  ]);
+  const countMap = Object.fromEntries(counts.map((c) => [String(c._id), c.count]));
+  const items = rawItems.map((x) => ({ ...x.toObject(), actionCount: countMap[String(x._id)] || 0 }));
   res.json({ items, total, page, limit });
 }));
 

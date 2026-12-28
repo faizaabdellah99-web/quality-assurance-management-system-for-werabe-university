@@ -149,11 +149,32 @@ export function Findings() {
         }
         return (
           <Table
-            head={['Finding', 'Department', 'Severity', 'Status', 'Date']}
+            head={['Finding', 'Department', 'Severity', 'Status', 'Date', 'Actions']}
             empty="No findings."
             rows={items.map((x) => ({ key: x._id, cells: [
               <Link className="link" to={`/findings/${x._id}`}>{x.title}</Link>,
-              x.departmentId?.name, <Badge value={x.severity} />, <Badge value={x.status} />, fmtDate(x.date),
+              x.departmentId?.name,
+              <Badge value={x.severity} />,
+              <Badge value={x.status} />,
+              fmtDate(x.date),
+              <div className="flex items-center gap-1">
+                <Link
+                  to={`/findings/${x._id}`}
+                  className="btn-secondary py-1 px-2 text-xs flex items-center gap-1"
+                  title="View finding detail"
+                >
+                  View
+                </Link>
+                {x.actionCount > 0 && (
+                  <Link
+                    to={`/actions?findingId=${x._id}`}
+                    className="btn-secondary py-1 px-2 text-xs flex items-center gap-1 text-brand-600"
+                    title="View corrective actions"
+                  >
+                    Actions {x.actionCount > 0 && <span className="rounded-full bg-brand-100 px-1.5 text-[10px] font-bold text-brand-700">{x.actionCount}</span>}
+                  </Link>
+                )}
+              </div>,
             ]}))}
           />
         );
