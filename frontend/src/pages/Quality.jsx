@@ -285,11 +285,53 @@ export function Actions() {
         </div>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <Table head={['Action', 'Finding', 'Responsible', 'Deadline', 'Status']} empty="No corrective actions."
-        rows={(data || []).map((a) => ({ key: a._id, cells: [
-          <Link className="link" to={`/actions/${a._id}`}>{a.task}</Link>, a.findingId?.title, a.assigneeId?.name,
-          <span className={late(a) ? 'font-semibold text-rose-600' : ''}>{fmtDate(a.deadline)}{late(a) && ' · overdue'}</span>, <Badge value={a.status} />,
-        ] }))} />
+      {(() => {
+        const items = data || [];
+        const canAssign = ['QA_DIRECTORATE', 'QA_COMMITTEE', 'HOD', 'SYSTEM_ADMIN'].includes(user.role);
+        const isTeacher = user.role === 'TEACHER';
+        if (!error && data && items.length === 0) {
+          return (
+            <div className="card flex flex-col items-center gap-4 py-10 text-center">
+              <p className="text-sm text-slate-500 max-w-md">
+                {hasFilters
+                  ? 'No corrective actions match your current filters.'
+                  : isTeacher
+                    ? 'No corrective actions are assigned to you yet. You will be notified when one is assigned.'
+                    : 'No corrective actions have been recorded yet.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {hasFilters && (
+                  <button type="button" className="btn-secondary text-xs" onClick={reset}>
+                    Clear filters
+                  </button>
+                )}
+                {canAssign && (
+                  <Link className="btn-primary text-xs" to="/findings">
+                    <Plus size={14} />Go to Audit findings
+                  </Link>
+                )}
+                {!canAssign && (
+                  <Link className="btn-secondary text-xs" to="/findings">
+                    View audit findings →
+                  </Link>
+                )}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <Table
+            head={['Action', 'Finding', 'Responsible', 'Deadline', 'Status']}
+            empty="No corrective actions."
+            rows={items.map((a) => ({ key: a._id, cells: [
+              <Link className="link" to={`/actions/${a._id}`}>{a.task}</Link>,
+              a.findingId?.title, a.assigneeId?.name,
+              <span className={late(a) ? 'font-semibold text-rose-600' : ''}>{fmtDate(a.deadline)}{late(a) && ' · overdue'}</span>,
+              <Badge value={a.status} />,
+            ]}))}
+          />
+        );
+      })()}
     </Page>
   );
 }
