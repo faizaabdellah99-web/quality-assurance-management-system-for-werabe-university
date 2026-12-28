@@ -1,0 +1,26 @@
+# Demo on your own computer: database + backend + frontend with one command:
+#   docker compose up --build      then open http://localhost:4000
+# It creates the demo accounts, so it is not for real use (see deploy/ for that).
+services:
+  db:
+    image: mongo:8
+    volumes: [dbdata:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      MONGO_URI: mongodb://db:27017/qams
+      JWT_SECRET: demo-only-secret-for-this-computer
+      CLIENT_ORIGIN: http://localhost:4000
+      BACKUP_DIR: /app/backups
+      BACKUP_KEY: demo-only-backup-passphrase
+    volumes: [backups:/app/backups]
+    ports: ["127.0.0.1:4000:4000"]
+volumes:
+  dbdata:
+  backups:

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #eefaf6;
+  --color-brand-100: #d5f2e8;
+  --color-brand-500: #159a78;
+  --color-brand-600: #0d7c62;
+  --color-brand-700: #0b6350;
+  --color-brand-900: #07352c;
+  --color-gold: #e7ad34;
+}
+
+body { @apply bg-slate-50 text-slate-800 antialiased; }
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-brand-500 focus-visible:outline-offset-2;
+}
+
+@layer components {
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+  .btn-secondary { @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-100; }
+  .btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
+  .btn-warn { @apply btn bg-amber-500 text-white hover:bg-amber-600; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-100 disabled:bg-slate-100; }
+  .label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .card { @apply rounded-xl border border-slate-200 bg-white p-5 shadow-xs; }
+  .th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .td { @apply px-4 py-3 text-sm align-top; }
+  .link { @apply font-medium text-brand-700 hover:underline; }
+}
+
+@layer components {
+  .wru { @apply text-sm text-black; font-family: "Times New Roman", Tinos, serif; }
+  .wru table { @apply w-full border-collapse; }
+  .wru th, .wru td { @apply border border-black px-2 py-1 align-top text-left; }
+  .wru th { @apply font-bold; }
+  .wru .cell { @apply w-full rounded-sm border-0 bg-amber-50 px-1 py-0.5 outline-none focus:bg-amber-100; field-sizing: content; }
+}
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: white; }
+  .wru tr { break-inside: avoid; }
+  .wru { font-size: 10.5pt; }
+  .wru th, .wru td { padding: 2px 4px; }
+  .wru .overflow-x-auto { overflow: visible; }
+  .wru .cell { background: transparent; resize: none; padding: 0; }
+  .wru input::-webkit-calendar-picker-indicator { display: none; }
+  .card { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}

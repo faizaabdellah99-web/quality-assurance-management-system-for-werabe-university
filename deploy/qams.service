@@ -1,0 +1,14 @@
+# /etc/systemd/system/qams.service  (project in /opt/qams)
+[Unit]
+Description=QAMS
+After=network.target mongod.service
+
+[Service]
+WorkingDirectory=/opt/qams/backend
+ExecStart=/usr/bin/node src/index.js
+Environment=NODE_ENV=production
+User=qams
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
